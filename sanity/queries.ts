@@ -79,12 +79,6 @@ export interface SanitySiteSettings {
   toolsSubtitle?: string;
   toolsBracketText?: string;
 
-  testimonialsBadge?: string;
-  testimonialsTitle?: string;
-  testimonialsSubtitle?: string;
-  trustedCompaniesTitle?: string;
-  trustedCompanies?: string[];
-
   // Contact
   contactSubtitle?: string;
   contactTitle?: string;
@@ -133,23 +127,11 @@ export interface SanityToolItem {
   order?: number;
 }
 
-export interface SanityTestimonial {
-  _id: string;
-  name?: string;
-  role?: string;
-  company?: string;
-  content?: string;
-  rating?: number;
-  avatarUrl?: string;
-  order?: number;
-}
-
 export interface PortfolioData {
   settings: SanitySiteSettings | null;
   projects: SanityProject[];
   journeyItems: SanityJourneyItem[];
   tools: SanityToolItem[];
-  testimonials: SanityTestimonial[];
 }
 
 export const PORTFOLIO_PAGE_QUERY = defineQuery(`{
@@ -208,11 +190,6 @@ export const PORTFOLIO_PAGE_QUERY = defineQuery(`{
     toolsTitle,
     toolsSubtitle,
     toolsBracketText,
-    testimonialsBadge,
-    testimonialsTitle,
-    testimonialsSubtitle,
-    trustedCompaniesTitle,
-    trustedCompanies,
     contactSubtitle,
     contactTitle,
     contactDescription,
@@ -261,16 +238,6 @@ export const PORTFOLIO_PAGE_QUERY = defineQuery(`{
     pill,
     "iconUrl": coalesce(iconImage.asset->url, iconUrl),
     brandColor,
-    order
-  },
-  "testimonials": *[_type == "testimonial"] | order(order asc, _createdAt desc) {
-    _id,
-    name,
-    role,
-    company,
-    content,
-    rating,
-    "avatarUrl": coalesce(avatarImage.asset->url, avatarUrl),
     order
   }
 }`);

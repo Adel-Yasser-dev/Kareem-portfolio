@@ -12,16 +12,22 @@ import {
   Phone,
   CheckCircle2,
   Sparkles,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import * as SeparatorPrimitive from "@radix-ui/react-separator";
-import * as d3 from "d3";
+import {
+  geoGraticule,
+  geoOrthographic,
+  geoPath,
+  type GeoPermissibleObjects,
+} from "d3";
 import { feature } from "topojson-client";
 import type {
   Topology,
   GeometryCollection,
 } from "topojson-specification";
-import type { GeoPermissibleObjects } from "d3";
 import type { SanityContactLink, SanitySiteSettings } from "@/sanity/queries";
 
 const smoothEase = [0.25, 0.1, 0.25, 1] as const;
@@ -36,8 +42,8 @@ const CONTACT_ICON_MAP = {
 const DEFAULT_CONTACT_LINKS: SanityContactLink[] = [
   {
     icon: "mail",
-    label: "contact@kareem.dev",
-    href: "mailto:contact@kareem.dev",
+    label: "kareemyasser.ui@gmail.com",
+    href: "mailto:kareemyasser.ui@gmail.com",
   },
   {
     icon: "mappin",
@@ -47,7 +53,7 @@ const DEFAULT_CONTACT_LINKS: SanityContactLink[] = [
   {
     icon: "clock",
     label: "GMT+3 • Available for full-time & select freelance",
-    href: "mailto:contact@kareem.dev?subject=Project%20Inquiry%20for%20Kareem",
+    href: "mailto:kareemyasser.ui@gmail.com?subject=Project%20Inquiry%20for%20Kareem",
   },
 ];
 
@@ -117,14 +123,13 @@ function GlobeWireframe({
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    const graticuleGeo = d3.geoGraticule().step([15, 15])();
+    const graticuleGeo = geoGraticule().step([15, 15])();
     const sphereGeo: GeoPermissibleObjects = { type: "Sphere" };
 
-    const projection = d3
-      .geoOrthographic()
+    const projection = geoOrthographic()
       .precision(0.6)
       .rotate([rotationRef.current[0], rotationRef.current[1]]);
-    const pathGenerator = d3.geoPath(projection, ctx);
+    const pathGenerator = geoPath(projection, ctx);
 
     let cssWidth = width || container.offsetWidth || 320;
     let cssHeight = height || cssWidth;
@@ -182,7 +187,10 @@ function GlobeWireframe({
     drawFrameRef.current = draw;
     updateSize();
 
+    let dataLoaded = false;
     const initData = async () => {
+      if (dataLoaded) return;
+      dataLoaded = true;
       if (!cachedWorldGeo) {
         try {
           const response = await fetch(
@@ -203,7 +211,17 @@ function GlobeWireframe({
       }
     };
 
-    initData();
+    // Defer fetching world-atlas JSON until globe is near viewport
+    const preloadObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          initData();
+          preloadObserver.disconnect();
+        }
+      },
+      { rootMargin: "350px" },
+    );
+    preloadObserver.observe(container);
 
     const resizeObserver = new ResizeObserver(() => {
       updateSize();
@@ -280,6 +298,7 @@ function GlobeWireframe({
     return () => {
       isMounted = false;
       stopLoop();
+      preloadObserver.disconnect();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -308,6 +327,8 @@ function GlobeWireframe({
     lastMouseRef.current = [event.clientX, event.clientY];
   };
 
+  const dragRafRef = useRef<number | null>(null);
+
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDraggingRef.current || !enableInteraction) return;
     const dx = event.clientX - lastMouseRef.current[0];
@@ -318,7 +339,12 @@ function GlobeWireframe({
       rotationRef.current[0] + dx * 0.45,
       Math.max(-85, Math.min(85, rotationRef.current[1] - dy * 0.45)),
     ];
-    drawFrameRef.current?.();
+    if (dragRafRef.current === null) {
+      dragRafRef.current = requestAnimationFrame(() => {
+        dragRafRef.current = null;
+        drawFrameRef.current?.();
+      });
+    }
   };
 
   const handlePointerUp = () => {
@@ -408,7 +434,10 @@ export default function ContactWithGlobe({
   settings,
   className,
 }: ContactWithGlobeProps) {
-  const [submitted, setSubmitted] = useState(false);
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
+    "idle",
+  );
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [formState, setFormState] = useState({
     name: "",
     company: "",
@@ -432,7 +461,7 @@ export default function ContactWithGlobe({
     settings?.contactChannelsDescription ||
     "Collaborating with product teams across time zones. Reach out directly or drag the globe below—I typically reply within 24 hours.";
 
-  const targetEmail = settings?.email || "contact@kareem.dev";
+  const targetEmail = settings?.email || "kareemyasser.ui@gmail.com";
 
   const contactLinks: SanityContactLink[] =
     settings?.contactLinks && settings.contactLinks.length > 0
@@ -470,17 +499,92 @@ export default function ContactWithGlobe({
           ]
         : DEFAULT_CONTACT_LINKS;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    const subject = encodeURIComponent(
-      `Portfolio Inquiry from ${formState.name || "Client"}${formState.company ? ` (${formState.company})` : ""}`,
-    );
-    const body = encodeURIComponent(
-      `Name: ${formState.name}\nCompany: ${formState.company}\nEmail: ${formState.email}\n\nMessage:\n${formState.message}`,
-    );
-    window.location.href = `mailto:${targetEmail}?subject=${subject}&body=${body}`;
-    setTimeout(() => setSubmitted(false), 4000);
+    if (status === "sending") return;
+
+    setStatus("sending");
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formState,
+          targetEmail,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        fallback?: boolean;
+        toEmail?: string;
+        error?: string;
+      };
+
+      if (res.ok && data.ok) {
+        setStatus("sent");
+        setFormState({ name: "", company: "", email: "", message: "" });
+        setTimeout(() => setStatus("idle"), 5000);
+        return;
+      }
+
+      // If no server email key (RESEND_API_KEY / WEB3FORMS_ACCESS_KEY) is set,
+      // send directly via FormSubmit AJAX so the message still reaches the inbox.
+      if (data.fallback) {
+        const recipient = data.toEmail || targetEmail;
+        const fsRes = await fetch(
+          `https://formsubmit.co/ajax/${encodeURIComponent(recipient)}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: JSON.stringify({
+              Name: formState.name,
+              Company: formState.company || "Not specified",
+              Email: formState.email,
+              Message: formState.message,
+              _subject: `New Portfolio Inquiry — ${formState.name || "Client"}${formState.company ? ` (${formState.company})` : ""}`,
+              _replyto: formState.email,
+              _captcha: "false",
+              _template: "box",
+            }),
+          },
+        );
+
+        const fsData = (await fsRes.json().catch(() => ({}))) as {
+          success?: boolean | string;
+          message?: string;
+        };
+
+        if (
+          fsRes.ok &&
+          (fsData.success === true || fsData.success === "true")
+        ) {
+          setStatus("sent");
+          setFormState({ name: "", company: "", email: "", message: "" });
+          setTimeout(() => setStatus("idle"), 5000);
+          return;
+        }
+
+        throw new Error(
+          fsData.message ||
+            "Could not deliver message. Please email me directly.",
+        );
+      }
+
+      throw new Error(data.error || "Failed to send message.");
+    } catch (err) {
+      setStatus("error");
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again or email directly.",
+      );
+    }
   };
 
   return (
@@ -672,15 +776,44 @@ export default function ContactWithGlobe({
               />
             </div>
 
+            {status === "error" && errorMessage && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            {status === "sent" && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800"
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                <span>
+                  Message sent successfully! I&apos;ll get back to you within 24
+                  hours.
+                </span>
+              </div>
+            )}
+
             <div className="flex items-center justify-between gap-4 pt-1">
               <Button
                 type="submit"
-                className="w-fit h-11 px-7 rounded-full font-semibold text-sm bg-[#15172B] hover:bg-[#3D5AFE] text-white transition-all duration-200 shadow-md hover:shadow-lg group cursor-pointer"
+                disabled={status === "sending"}
+                className="w-fit h-11 px-7 rounded-full font-semibold text-sm bg-[#15172B] hover:bg-[#3D5AFE] disabled:opacity-70 text-white transition-all duration-200 shadow-md hover:shadow-lg group cursor-pointer"
               >
-                {submitted ? (
+                {status === "sending" ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                    <span>Sending...</span>
+                  </>
+                ) : status === "sent" ? (
                   <>
                     <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-400" />
-                    <span>Opening Mail Client...</span>
+                    <span>Message Sent!</span>
                   </>
                 ) : (
                   <>

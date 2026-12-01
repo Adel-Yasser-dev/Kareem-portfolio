@@ -8,7 +8,6 @@ const NAV_LINKS = [
   { label: "Journey", href: "#work" },
   { label: "Projects", href: "#projects" },
   { label: "Tools", href: "#tools" },
-  { label: "Reviews", href: "#testimonials" },
   { label: "Contact", href: "#contact" },
 ];
 
@@ -35,7 +34,7 @@ export function Footer({ settings }: FooterProps) {
   const availableForWork = settings?.availableForWork ?? true;
   const availabilityText =
     settings?.availabilityText || "Available for remote opportunities";
-  const email = settings?.email || "contact@kareem.dev";
+  const email = settings?.email || "kareemyasser.ui@gmail.com";
   const socialLinks =
     settings?.socialLinks && settings.socialLinks.length > 0
       ? settings.socialLinks

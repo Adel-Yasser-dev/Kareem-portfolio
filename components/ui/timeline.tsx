@@ -215,12 +215,12 @@ export default function Timeline({
 
       const isMobile = window.innerWidth < 600;
       const slidePercent = isMobile ? -86 : -78;
-      const lineWidth = "100%";
       const slideEnd = isMobile ? "85% 50%" : "94% bottom";
 
       if (reducedMotion) {
         gsap.set(wholeSliderRef.current, { xPercent: 0 });
-        gsap.set(".journey-line", { width: lineWidth });
+        gsap.set(".journey-line", { scaleX: 1 });
+        gsap.set(".journey-ball-track", { xPercent: 0 });
         allJourneyItems.forEach((item) => {
           gsap.set(`.jl-${item.id}`, { scaleY: 1 });
           gsap.set(`.jd-${item.id}`, { scale: 1 });
@@ -229,6 +229,9 @@ export default function Timeline({
         });
         return;
       }
+
+      gsap.set(".journey-line", { scaleX: 0, transformOrigin: "left center" });
+      gsap.set(".journey-ball-track", { xPercent: -100 });
 
       // Initial state: ALL milestones start hidden and reveal sequentially
       // as the active line with its ball travels to each milestone
@@ -270,11 +273,20 @@ export default function Timeline({
         0,
       );
 
-      // 2. Horizontal progress line with ball at its head
+      // 2. Horizontal progress line & traveling ball (pure GPU transform, zero layout thrashing)
       mainTimeline.to(
         ".journey-line",
         {
-          width: lineWidth,
+          scaleX: 1,
+          ease: "none",
+          duration: 100,
+        },
+        0,
+      );
+      mainTimeline.to(
+        ".journey-ball-track",
+        {
+          xPercent: 0,
           ease: "none",
           duration: 100,
         },
@@ -360,12 +372,15 @@ export default function Timeline({
         );
       });
 
+      let resizeTimer: number | null = null;
       const handleResize = () => {
-        ScrollTrigger.refresh();
+        if (resizeTimer !== null) clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => ScrollTrigger.refresh(), 150);
       };
       window.addEventListener("resize", handleResize);
 
       return () => {
+        if (resizeTimer !== null) clearTimeout(resizeTimer);
         window.removeEventListener("resize", handleResize);
       };
     },
@@ -382,10 +397,10 @@ export default function Timeline({
       <div className="h-screen w-screen sticky top-0 flex items-center overflow-hidden">
         <div
           ref={wholeSliderRef}
-          className="mr-[2vw] flex h-[27vw] w-[430vw] items-center gap-[4vw] px-[4vw] max-[600px]:h-[80vh] max-[600px]:w-[960vw] max-[600px]:px-[6vw]"
+          className="mr-[2vw] flex h-[27vw] w-[430vw] items-center gap-[4vw] px-[4vw] will-change-transform max-[600px]:h-[80vh] max-[600px]:w-[960vw] max-[600px]:px-[6vw]"
         >
           {/* No-image Architectural Blueprint / Origin Card */}
-          <div className="relative h-full w-[22vw] overflow-hidden rounded-[1.4vw] max-[600px]:h-[55vw] max-[600px]:w-[75vw] max-[600px]:rounded-[4vw] bg-white/85 backdrop-blur-md border border-[#DCE2EE] shadow-xs shrink-0 p-[1.8vw] max-[600px]:p-[5vw] flex flex-col justify-between">
+          <div className="relative h-full w-[22vw] overflow-hidden rounded-[1.4vw] max-[600px]:h-[55vw] max-[600px]:w-[75vw] max-[600px]:rounded-[4vw] bg-white/95 border border-[#DCE2EE] shadow-xs shrink-0 p-[1.8vw] max-[600px]:p-[5vw] flex flex-col justify-between">
             {/* Subtle blueprint grid background */}
             <div
               className="pointer-events-none absolute inset-0 opacity-45"
@@ -428,11 +443,12 @@ export default function Timeline({
             {/* Center horizontal timeline axis: single traveling circle anchored at the end of the line */}
             <div className="w-full absolute left-0 top-[50%] translate-y-[-50%] flex items-center h-fit pointer-events-none">
               <div
-                className="relative h-[2px] w-[0%] rounded-full journey-line shrink-0"
+                className="relative h-[2px] w-full origin-left rounded-full journey-line shrink-0 will-change-transform"
                 style={activeStyle}
-              >
+              />
+              <div className="absolute inset-0 flex items-center justify-end journey-ball-track will-change-transform">
                 <div
-                  className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 size-[0.9vw] max-[600px]:size-[2.4vw] rounded-full shadow-sm"
+                  className="translate-x-1/2 size-[0.9vw] max-[600px]:size-[2.4vw] rounded-full shadow-sm"
                   style={activeStyle}
                 />
               </div>

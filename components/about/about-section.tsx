@@ -39,7 +39,7 @@ interface AboutSectionProps {
 }
 
 export function AboutSection({ settings }: AboutSectionProps) {
-  const email = settings?.email || "contact@kareem.dev";
+  const email = settings?.email || "kareemyasser.ui@gmail.com";
   const handleContact = () => {
     window.location.href = `mailto:${email}`;
   };
@@ -82,8 +82,8 @@ export function AboutSection({ settings }: AboutSectionProps) {
               }
               statusColor="#22c55e"
               contactText={card?.contactText || "Get in touch"}
-              avatarUrl={card?.avatarUrl || "/kareem-nobg.png"}
-              miniAvatarUrl={card?.miniAvatarUrl || "/kareem.jpg"}
+              avatarUrl="/kareem-hero-theme.png"
+              miniAvatarUrl="/kareem-hero-theme.png"
               holo={0.65}
               glare={0.4}
               tiltStrength={10}
@@ -153,7 +153,7 @@ export function AboutSection({ settings }: AboutSectionProps) {
                 return (
                   <div
                     key={item._key || item.label || idx}
-                    className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/80 backdrop-blur-sm border border-[#E2E6F0] shadow-2xs h-full"
+                    className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/95 border border-[#E2E6F0] shadow-2xs h-full"
                   >
                     <div className="w-9 h-9 rounded-xl bg-[#3D5AFE]/10 text-[#3D5AFE] flex items-center justify-center shrink-0">
                       <Icon className="w-4 h-4" />

@@ -24,6 +24,13 @@ export function Navbar({ settings }: NavbarProps) {
   const [copied, setCopied] = useState(false);
   const islandRef = useRef<HTMLDivElement | null>(null);
   const lastScrollY = useRef(0);
+  const isExpandedRef = useRef(false);
+  const scrolledRef = useRef(false);
+  const hiddenRef = useRef(false);
+
+  useEffect(() => {
+    isExpandedRef.current = isExpanded;
+  }, [isExpanded]);
 
   const brandMark = settings?.brandMark || "K";
   const shortName = settings?.shortName || settings?.fullName || "Kareem";
@@ -33,47 +40,71 @@ export function Navbar({ settings }: NavbarProps) {
     "Mansoura CS graduate with Google UX certification. Merging engineering logic with human-centered product craft.";
   const availableForWork = settings?.availableForWork ?? true;
   const availabilityText = settings?.availabilityText || "Available for work";
-  const email = settings?.email || "contact@kareem.dev";
+  const email = settings?.email || "kareemyasser.ui@gmail.com";
   const location = settings?.location || "Cairo, Egypt";
   const timezone = settings?.timezone || "GMT+3 (Available worldwide)";
 
   useEffect(() => {
+    let scrollTicking = false;
+
     const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-
-      setScrolled(currentScrollY > 40);
-
-      if (isExpanded) {
-        setIsExpanded(false);
-      }
-
-      if (currentScrollY > 80) {
-        if (currentScrollY > lastScrollY.current + 8) {
-          setHidden(true);
-        } else if (currentScrollY < lastScrollY.current - 8) {
-          setHidden(false);
+      if (scrollTicking) return;
+      scrollTicking = true;
+      requestAnimationFrame(() => {
+        scrollTicking = false;
+        const currentScrollY = window.scrollY;
+        const nextScrolled = currentScrollY > 40;
+        if (nextScrolled !== scrolledRef.current) {
+          scrolledRef.current = nextScrolled;
+          setScrolled(nextScrolled);
         }
-      } else {
-        setHidden(false);
-      }
 
-      lastScrollY.current = currentScrollY;
+        if (isExpandedRef.current) {
+          isExpandedRef.current = false;
+          setIsExpanded(false);
+        }
+
+        let nextHidden = hiddenRef.current;
+        if (currentScrollY > 80) {
+          if (currentScrollY > lastScrollY.current + 8) {
+            nextHidden = true;
+          } else if (currentScrollY < lastScrollY.current - 8) {
+            nextHidden = false;
+          }
+        } else {
+          nextHidden = false;
+        }
+
+        if (nextHidden !== hiddenRef.current) {
+          hiddenRef.current = nextHidden;
+          setHidden(nextHidden);
+        }
+
+        lastScrollY.current = currentScrollY;
+      });
     };
 
     const handleMouseMove = (e: MouseEvent) => {
-      if (e.clientY <= 55) {
+      if (hiddenRef.current && e.clientY <= 55) {
+        hiddenRef.current = false;
         setHidden(false);
       }
     };
 
     const handleClickOutside = (e: MouseEvent) => {
-      if (islandRef.current && !islandRef.current.contains(e.target as Node)) {
+      if (
+        isExpandedRef.current &&
+        islandRef.current &&
+        !islandRef.current.contains(e.target as Node)
+      ) {
+        isExpandedRef.current = false;
         setIsExpanded(false);
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && isExpandedRef.current) {
+        isExpandedRef.current = false;
         setIsExpanded(false);
       }
     };
@@ -89,7 +120,7 @@ export function Navbar({ settings }: NavbarProps) {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isExpanded]);
+  }, []);
 
   const scrollToSection = (id: string) => {
     setIsExpanded(false);
@@ -130,10 +161,10 @@ export function Navbar({ settings }: NavbarProps) {
           ref={islandRef}
           data-cursor-light="true"
           style={{ borderRadius: "28px" }}
-          className={`pointer-events-auto rounded-[28px] transition-[width,box-shadow,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] bg-[#0B0D17]/95 dark-glass backdrop-blur-2xl border border-white/12 shadow-[0_22px_55px_rgba(0,0,0,0.42),0_0_0_1px_rgba(255,255,255,0.08)_inset] text-white py-2 px-3 sm:px-4 will-change-[width] ${
+          className={`pointer-events-auto rounded-[28px] transition-[width,box-shadow,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] bg-[#0B0D17]/95 dark-glass backdrop-blur-md border border-white/12 shadow-[0_22px_55px_rgba(0,0,0,0.42),0_0_0_1px_rgba(255,255,255,0.08)_inset] text-white py-2 px-3 sm:px-4 ${
             isExpanded
               ? "w-[min(680px,calc(100vw-24px))] ring-1 ring-white/15"
-              : `w-[min(580px,calc(100vw-24px))] ${
+              : `w-[min(540px,calc(100vw-24px))] ${
                   scrolled ? "shadow-2xl shadow-black/50" : "hover:scale-[1.01]"
                 }`
           }`}
@@ -180,12 +211,6 @@ export function Navbar({ settings }: NavbarProps) {
                 className="px-2.5 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all cursor-pointer whitespace-nowrap"
               >
                 Tools
-              </button>
-              <button
-                onClick={() => scrollToSection("testimonials")}
-                className="px-2.5 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all cursor-pointer whitespace-nowrap"
-              >
-                Reviews
               </button>
             </nav>
 

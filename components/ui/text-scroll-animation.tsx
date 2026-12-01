@@ -249,7 +249,7 @@ const IndividualToolCard = ({
       }}
       className="will-change-transform group/card relative flex flex-col items-center w-full"
     >
-      <div className="relative w-full h-full flex flex-col items-center text-center p-3.5 sm:p-5 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#E2E6F0] shadow-[0_4px_20px_-4px_rgba(21,23,43,0.06)] hover:shadow-[0_18px_40px_-6px_rgba(61,90,254,0.22)] hover:border-[#3D5AFE]/40 transition-all duration-300 group-hover/card:-translate-y-2.5">
+      <div className="relative w-full h-full flex flex-col items-center text-center p-3.5 sm:p-5 rounded-2xl bg-white/95 border border-[#E2E6F0] shadow-[0_4px_20px_-4px_rgba(21,23,43,0.06)] hover:shadow-[0_18px_40px_-6px_rgba(61,90,254,0.22)] hover:border-[#3D5AFE]/40 transition-all duration-300 ease-out group-hover/card:-translate-y-2.5">
         <div
           className="absolute inset-0 rounded-2xl opacity-0 group-hover/card:opacity-[0.08] transition-opacity duration-300 pointer-events-none"
           style={{ backgroundColor: tool.brandColor }}
@@ -272,6 +272,7 @@ const IndividualToolCard = ({
               alt={`${tool.name} logo`}
               className="w-full h-full object-contain filter drop-shadow-xs"
               loading="lazy"
+              decoding="async"
             />
           </div>
         )}
@@ -323,12 +324,11 @@ export const Skiper31 = ({ tools = [], settings }: Skiper31Props) => {
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    const media = window.matchMedia("(max-width: 767px)");
+    const handleChange = () => setIsMobile(media.matches);
+    handleChange();
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
   }, []);
 
   const { scrollYProgress } = useScroll({
@@ -377,7 +377,11 @@ export const Skiper31 = ({ tools = [], settings }: Skiper31Props) => {
       className="relative w-full py-16 sm:py-24 md:py-28 px-4 sm:px-6 lg:px-8 bg-[#F3F5FB] overflow-hidden select-none"
     >
       <div
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[650px] md:w-[850px] h-[380px] bg-[#3D5AFE]/[0.05] blur-[130px] rounded-full pointer-events-none"
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] sm:w-[820px] md:w-[1050px] h-[540px] rounded-full pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(61, 90, 254, 0.08) 0%, rgba(61, 90, 254, 0.02) 45%, transparent 72%)",
+        }}
         aria-hidden="true"
       />
 

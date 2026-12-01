@@ -195,7 +195,7 @@ const SHADE_STYLE: CSSProperties = {
 const ROOT =
   "relative w-[340px] max-w-full touch-pan-y [perspective:1000px] [-webkit-tap-highlight-color:transparent]";
 const BODY =
-  "relative flex flex-col gap-[10px] rounded-[calc(var(--pc-radius)+10px)] p-[10px] backdrop-blur-[20px] backdrop-saturate-[1.6] will-change-transform [background:var(--pc-frame)] [box-shadow:var(--pc-frame-shadow)] [transform:rotateX(var(--pc-rotate-x))_rotateY(var(--pc-rotate-y))]";
+  "relative flex flex-col gap-[10px] rounded-[calc(var(--pc-radius)+10px)] p-[10px] will-change-transform [background:var(--pc-frame)] [box-shadow:var(--pc-frame-shadow)] [transform:rotateX(var(--pc-rotate-x))_rotateY(var(--pc-rotate-y))]";
 const TILE =
   "relative isolate aspect-[4/5] overflow-hidden rounded-[var(--pc-radius)] [background:var(--pc-backdrop)] [box-shadow:var(--pc-tile-shadow)]";
 const LAYER = "pointer-events-none absolute inset-0 rounded-[inherit]";
@@ -376,8 +376,14 @@ const ProfileCard = ({
       wake();
     };
 
+    let cachedRect: DOMRect | null = null;
+    const refreshRect = () => {
+      cachedRect = root.getBoundingClientRect();
+    };
+
     const aimAt = (event: PointerEvent) => {
-      const rect = root.getBoundingClientRect();
+      const rect = cachedRect ?? root.getBoundingClientRect();
+      cachedRect = rect;
       if (!rect.width || !rect.height) return;
       aim(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -385,10 +391,16 @@ const ProfileCard = ({
       );
     };
 
-    const release = () => aim(0, 0, false);
+    const release = () => {
+      cachedRect = null;
+      aim(0, 0, false);
+    };
 
     const onEnter = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") aimAt(event);
+      if (event.pointerType === "mouse") {
+        refreshRect();
+        aimAt(event);
+      }
     };
     const onMove = (event: PointerEvent) => {
       if (event.pointerType === "mouse" || event.pointerId === touchId)
@@ -400,6 +412,7 @@ const ProfileCard = ({
     const onDown = (event: PointerEvent) => {
       if (event.pointerType === "mouse") return;
       touchId = event.pointerId;
+      refreshRect();
       aimAt(event);
     };
     const onUp = (event: PointerEvent) => {
@@ -531,8 +544,12 @@ const ProfileCard = ({
         <div className={TILE}>
           <span className={LAYER} style={SHEEN_STYLE} />
           <span className={HOLO} style={HOLO_STYLE}>
-            <span className={HOLO_LAYER} style={GLOW_STYLE} />
-            <span className={HOLO_LAYER} style={SHIFT_STYLE} />
+            {Boolean(iconUrl && foil === "dark") && (
+              <>
+                <span className={HOLO_LAYER} style={GLOW_STYLE} />
+                <span className={HOLO_LAYER} style={SHIFT_STYLE} />
+              </>
+            )}
           </span>
           {avatarUrl && (
             <img

@@ -8,7 +8,7 @@ import {
   Layers,
 } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import CardSwap, {
   type CardSwapHandle,
   type CardSwapItem,
@@ -106,22 +106,21 @@ export function PortfolioGallery({
   const swapRef = useRef<CardSwapHandle>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const mappedSanityProjects: ProjectItem[] = sanityProjects.map((p) => ({
-    src: p.imageUrl || p.externalImageUrl || "",
-    alt: p.imageAlt || p.title || "Project",
-    title: p.title,
-    category: p.category,
-    description: p.description,
-    tags: p.tags,
-    href: p.projectUrl,
-  }));
-
-  // Use Sanity projects if added, otherwise fall back to DEFAULT_PROJECTS
-  const projects = customImages?.length
-    ? customImages
-    : mappedSanityProjects.length > 0
-      ? mappedSanityProjects
-      : DEFAULT_PROJECTS;
+  const projects = useMemo<ProjectItem[]>(() => {
+    if (customImages?.length) return customImages;
+    if (sanityProjects.length > 0) {
+      return sanityProjects.map((p) => ({
+        src: p.imageUrl || p.externalImageUrl || "",
+        alt: p.imageAlt || p.title || "Project",
+        title: p.title,
+        category: p.category,
+        description: p.description,
+        tags: p.tags,
+        href: p.projectUrl,
+      }));
+    }
+    return DEFAULT_PROJECTS;
+  }, [customImages, sanityProjects]);
 
   const resolvedEyebrow =
     eyebrow || settings?.projectsEyebrow || "Portfolio Showcase";
@@ -138,12 +137,16 @@ export function PortfolioGallery({
 
   const activeProject = projects[activeIndex] ?? projects[0];
 
-  const swapItems: CardSwapItem[] = projects.map((project, idx) => ({
-    title: project.title || project.alt || `Project 0${idx + 1}`,
-    image: project.src,
-    alt: project.alt,
-    icon: <Layers className="w-3.5 h-3.5 text-[#3D5AFE]" />,
-  }));
+  const swapItems = useMemo<CardSwapItem[]>(
+    () =>
+      projects.map((project, idx) => ({
+        title: project.title || project.alt || `Project 0${idx + 1}`,
+        image: project.src,
+        alt: project.alt,
+        icon: <Layers className="w-3.5 h-3.5 text-[#3D5AFE]" />,
+      })),
+    [projects],
+  );
 
   return (
     <section
@@ -153,7 +156,7 @@ export function PortfolioGallery({
     >
       <div id="archives" className="absolute -top-24" aria-hidden="true" />
 
-      <div className="w-full backdrop-blur-md border-y border-[#E2E6F0] shadow-sm overflow-hidden px-6 sm:px-12 lg:px-20 py-14 lg:py-20 flex flex-col gap-10 lg:gap-14">
+      <div className="w-full border-y border-[#E2E6F0] shadow-sm overflow-hidden px-6 sm:px-12 lg:px-20 py-14 lg:py-20 flex flex-col gap-10 lg:gap-14">
         <div className="flex flex-col items-center text-center max-w-4xl mx-auto">
           <p className="font-mono text-xs uppercase tracking-[0.3em] text-[#3D5AFE] font-semibold mb-3">
             {resolvedEyebrow}

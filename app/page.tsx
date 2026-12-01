@@ -4,7 +4,6 @@ import { AboutSection } from "@/components/about/about-section";
 import TimelineDemo from "@/components/ui/timeline-demo";
 import { PortfolioGallery } from "@/components/ui/portfolio-gallery";
 import { ToolsSection } from "@/components/tech-stack/tech-stack-section";
-import { AnimatedTestimonials } from "@/components/ui/animated-testimonials";
 import ContactWithGlobe from "@/components/ui/contact-with-globe";
 import { Footer } from "@/components/layout/footer";
 import { client } from "@/sanity/client";
@@ -22,7 +21,6 @@ async function getPortfolioData(): Promise<PortfolioData> {
       projects: data?.projects ?? [],
       journeyItems: data?.journeyItems ?? [],
       tools: data?.tools ?? [],
-      testimonials: data?.testimonials ?? [],
     };
   } catch (error) {
     console.error("Failed to fetch Sanity portfolio data:", error);
@@ -31,14 +29,12 @@ async function getPortfolioData(): Promise<PortfolioData> {
       projects: [],
       journeyItems: [],
       tools: [],
-      testimonials: [],
     };
   }
 }
 
 export default async function Home() {
-  const { settings, projects, journeyItems, tools, testimonials } =
-    await getPortfolioData();
+  const { settings, projects, journeyItems, tools } = await getPortfolioData();
 
   return (
     <main className="relative min-h-screen w-full bg-[#F3F5FB] text-[#15172B] overflow-x-clip">
@@ -48,10 +44,6 @@ export default async function Home() {
       <TimelineDemo settings={settings} journeyItems={journeyItems} />
       <PortfolioGallery settings={settings} sanityProjects={projects} />
       <ToolsSection settings={settings} tools={tools} />
-      <AnimatedTestimonials
-        settings={settings}
-        sanityTestimonials={testimonials}
-      />
       <ContactWithGlobe settings={settings} />
       <Footer settings={settings} />
     </main>

@@ -22,7 +22,7 @@ export function CustomCursor() {
   const [isVisible, setIsVisible] = useState(false);
   const [enabled, setEnabled] = useState(false);
 
-  // Position references (avoid React state re-renders during 120fps loop)
+  // Position & state references (avoid React state re-renders and idle rAF loops)
   const mouse = useRef({ x: -200, y: -200 });
   const ring = useRef({ x: -200, y: -200 });
 
@@ -35,52 +35,20 @@ export function CustomCursor() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnabled(true);
 
-    const onMouseMove = (e: MouseEvent) => {
-      mouse.current.x = e.clientX;
-      mouse.current.y = e.clientY;
+    let rafId = 0;
+    let lastTarget: EventTarget | null = null;
+    let visibleState = false;
+    let hoveredState = false;
+    let overDarkState = false;
 
-      // Show cursor as soon as mouse moves inside window
-      setIsVisible(true);
-
-      // Check if mouse is hovering an interactive element
-      const target = e.target as HTMLElement | null;
-      if (target) {
-        const interactive = Boolean(
-          target.closest(
-            "a, button, input, textarea, select, [role='button'], .cursor-pointer, [data-cursor-hover]",
-          ),
-        );
-        setIsHovered(interactive);
-
-        // Detect if cursor is inside navbar or any dark container
-        const overDark = Boolean(
-          target.closest(
-            "header, nav, [data-theme='dark'], [data-cursor-light], .dark-glass, .dark",
-          ),
-        );
-        setIsOverDark(overDark);
-      }
-    };
-
-    const onMouseDown = () => setIsClicked(true);
-    const onMouseUp = () => setIsClicked(false);
-    const onMouseLeave = () => setIsVisible(false);
-    const onMouseEnter = () => setIsVisible(true);
-
-    window.addEventListener("mousemove", onMouseMove, { passive: true });
-    window.addEventListener("mousedown", onMouseDown, { passive: true });
-    window.addEventListener("mouseup", onMouseUp, { passive: true });
-    document.documentElement.addEventListener("mouseleave", onMouseLeave);
-    document.documentElement.addEventListener("mouseenter", onMouseEnter);
-
-    // 120fps hardware-accelerated lerp loop
-    let rafId: number;
     const render = () => {
-      // Smooth 0.2 lerp interpolation for the outer ring
-      ring.current.x += (mouse.current.x - ring.current.x) * 0.2;
-      ring.current.y += (mouse.current.y - ring.current.y) * 0.2;
+      rafId = 0;
+      const dx = mouse.current.x - ring.current.x;
+      const dy = mouse.current.y - ring.current.y;
 
-      // Direct translate3d on outer containers (NO CSS transition on transform)
+      ring.current.x += dx * 0.22;
+      ring.current.y += dy * 0.22;
+
       if (dotRef.current) {
         dotRef.current.style.transform = `translate3d(${mouse.current.x}px, ${mouse.current.y}px, 0)`;
       }
@@ -89,10 +57,86 @@ export function CustomCursor() {
         ringRef.current.style.transform = `translate3d(${ring.current.x}px, ${ring.current.y}px, 0)`;
       }
 
-      rafId = requestAnimationFrame(render);
+      // Sleep the rAF loop once the ring catches up to the cursor
+      if (Math.abs(dx) > 0.15 || Math.abs(dy) > 0.15) {
+        rafId = requestAnimationFrame(render);
+      } else {
+        ring.current.x = mouse.current.x;
+        ring.current.y = mouse.current.y;
+        if (ringRef.current) {
+          ringRef.current.style.transform = `translate3d(${ring.current.x}px, ${ring.current.y}px, 0)`;
+        }
+      }
     };
 
-    rafId = requestAnimationFrame(render);
+    const wake = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      mouse.current.x = e.clientX;
+      mouse.current.y = e.clientY;
+
+      if (dotRef.current) {
+        dotRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      }
+      wake();
+
+      if (!visibleState) {
+        visibleState = true;
+        setIsVisible(true);
+      }
+
+      // Only traverse DOM with closest() when the hovered element actually changes
+      if (e.target !== lastTarget) {
+        lastTarget = e.target;
+        const target = e.target as HTMLElement | null;
+        if (target && typeof target.closest === "function") {
+          const interactive = Boolean(
+            target.closest(
+              "a, button, input, textarea, select, [role='button'], .cursor-pointer, [data-cursor-hover]",
+            ),
+          );
+          if (interactive !== hoveredState) {
+            hoveredState = interactive;
+            setIsHovered(interactive);
+          }
+
+          const overDark = Boolean(
+            target.closest(
+              "header, nav, [data-theme='dark'], [data-cursor-light], .dark-glass, .dark",
+            ),
+          );
+          if (overDark !== overDarkState) {
+            overDarkState = overDark;
+            setIsOverDark(overDark);
+          }
+        }
+      }
+    };
+
+    const onMouseDown = () => setIsClicked(true);
+    const onMouseUp = () => setIsClicked(false);
+    const onMouseLeave = () => {
+      if (visibleState) {
+        visibleState = false;
+        setIsVisible(false);
+      }
+    };
+    const onMouseEnter = () => {
+      if (!visibleState) {
+        visibleState = true;
+        setIsVisible(true);
+      }
+    };
+
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
+    window.addEventListener("mousedown", onMouseDown, { passive: true });
+    window.addEventListener("mouseup", onMouseUp, { passive: true });
+    document.documentElement.addEventListener("mouseleave", onMouseLeave);
+    document.documentElement.addEventListener("mouseenter", onMouseEnter);
 
     return () => {
       window.removeEventListener("mousemove", onMouseMove);
@@ -100,7 +144,7 @@ export function CustomCursor() {
       window.removeEventListener("mouseup", onMouseUp);
       document.documentElement.removeEventListener("mouseleave", onMouseLeave);
       document.documentElement.removeEventListener("mouseenter", onMouseEnter);
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 
@@ -126,11 +170,11 @@ export function CustomCursor() {
                 : "scale-75 border-2 border-[#15172B] bg-[#15172B]/20"
               : isHovered
                 ? isOverDark
-                  ? "scale-140 border-2 border-[#7C8FFF] bg-[#3D5AFE]/30 backdrop-blur-[1px]"
-                  : "scale-140 border-2 border-[#3D5AFE] bg-[#3D5AFE]/12 backdrop-blur-[1px]"
+                  ? "scale-140 border-2 border-[#7C8FFF] bg-[#3D5AFE]/25"
+                  : "scale-140 border-2 border-[#3D5AFE] bg-[#3D5AFE]/12"
                 : isOverDark
-                  ? "scale-100 border border-white/70 bg-white/10 backdrop-blur-[0.5px] shadow-[0_0_12px_rgba(255,255,255,0.2)]"
-                  : "scale-100 border border-[#15172B]/45 bg-[#15172B]/[0.04] backdrop-blur-[0.5px]"
+                  ? "scale-100 border border-white/70 bg-white/10 shadow-[0_0_12px_rgba(255,255,255,0.2)]"
+                  : "scale-100 border border-[#15172B]/45 bg-[#15172B]/[0.04]"
           }`}
         />
       </div>
